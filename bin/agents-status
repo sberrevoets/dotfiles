@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Hook script for agent activity status tracking.
+# Usage: agents-status <active|idle|waiting>
+# Claude Code hooks pipe JSON with {cwd, ...} on stdin.
+# Codex notify passes no stdin, so fall back to $PWD.
+STATUS="$1"
+INPUT=$(cat)
+CWD=$(echo "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
+CWD="${CWD:-$PWD}"
+
+# Only write in agent worktrees
+[ -f "$CWD/.agents-base" ] || exit 0
+printf '%s\t%s\n' "$STATUS" "$(date +%s)" > "$CWD/.agents-status"

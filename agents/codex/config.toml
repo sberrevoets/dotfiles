@@ -1,6 +1,6 @@
 personality = "pragmatic"
 model = "gpt-5.3-codex"
-notify = ["afplay", "/System/Library/Sounds/Ping.aiff"]
+notify = ["sh", "-c", "agents-status idle; afplay /System/Library/Sounds/Ping.aiff"]
 commit_attribution = ""
 
 [mcp_servers.notion]
