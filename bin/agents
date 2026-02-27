@@ -126,8 +126,12 @@ def prune_stale() -> None:
             run(["git", "branch", "-D", branch])
 
 
-def cmd_new(name: str) -> None:
-    """Create a new agent worktree + tmux window."""
+def cmd_new(name: str, agent: Optional[str] = None) -> None:
+    """Create a new agent worktree + tmux window.
+
+    If agent is given ("claude" or "codex"), the tmux window immediately
+    starts that agent.
+    """
     branch = f"agents/{name}"
     base = current_branch()
     wt_dir = agents_dir() / name
@@ -151,11 +155,12 @@ def cmd_new(name: str) -> None:
 
     # tmux integration
     tmux_name = f"[agent] {name}"
+    shell_cmd = agent  # None = default shell, "claude" or "codex" = run agent
     if os.environ.get("TMUX"):
-        subprocess.run(
-            ["tmux", "new-window", "-n", tmux_name, "-c", str(wt_dir)],
-            check=True,
-        )
+        tmux_cmd = ["tmux", "new-window", "-n", tmux_name, "-c", str(wt_dir)]
+        if shell_cmd:
+            tmux_cmd.extend([shell_cmd])
+        subprocess.run(tmux_cmd, check=True)
     elif _has_tmux():
         session_name = f"agent-{name}"
         subprocess.run(
@@ -174,6 +179,8 @@ def cmd_new(name: str) -> None:
         print(f"Attach with: tmux attach -t {session_name}")
     else:
         print(f"cd {wt_dir}")
+        if shell_cmd:
+            print(f"Then run: {shell_cmd}")
 
 
 def _has_tmux() -> bool:
@@ -601,6 +608,16 @@ def main() -> None:
     sub.add_parser("rm", help="Remove current agent worktree")
     sub.add_parser("clean", help="Clean up stale worktrees")
 
+    claude_parser = sub.add_parser(
+        "claude", help="Create agent worktree and start Claude"
+    )
+    claude_parser.add_argument("name", help="Name for the worktree")
+
+    codex_parser = sub.add_parser(
+        "codex", help="Create agent worktree and start Codex"
+    )
+    codex_parser.add_argument("name", help="Name for the worktree")
+
     # Also allow bare `agents <name>` as shortcut for `agents new <name>`
     args, remaining = parser.parse_known_args()
 
@@ -622,6 +639,10 @@ def main() -> None:
         cmd_done()
     elif args.command == "clean":
         cmd_clean()
+    elif args.command == "claude":
+        cmd_new(args.name, agent="claude")
+    elif args.command == "codex":
+        cmd_new(args.name, agent="codex")
 
 
 if __name__ == "__main__":
