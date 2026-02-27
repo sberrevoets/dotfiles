@@ -29,15 +29,19 @@ grep
 head
 ls
 man
+pgrep
+ps
 printenv
 pwd
 rg
 tail
+tmux
 tree
 wc
 which
 
-# Swift / Xcode
+# iOS
+asc
 swift build
 swift test
 flowdeck
