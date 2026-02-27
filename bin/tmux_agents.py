@@ -39,7 +39,8 @@ def _get_tmux_pane_pids() -> dict[str, list[int]]:
     """Parse tmux pane PIDs for '[agent] <name>' windows."""
     result = subprocess.run(
         ["tmux", "list-panes", "-a", "-F", "#{window_name}\t#{pane_pid}"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 0:
         return {}
@@ -64,7 +65,8 @@ def _build_process_tree() -> tuple[dict[int, list[int]], dict[int, str]]:
     """Build children map and command map from ps output."""
     result = subprocess.run(
         ["ps", "-eo", "pid,ppid,comm"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     children: dict[int, list[int]] = {}
     comms: dict[int, str] = {}
