@@ -4,7 +4,6 @@ import argparse
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Optional
 
@@ -107,11 +106,8 @@ def prune_stale() -> None:
             run(["git", "branch", "-D", branch])
 
 
-def cmd_new(name: Optional[str]) -> None:
+def cmd_new(name: str) -> None:
     """Create a new agent worktree + tmux window."""
-    if name is None:
-        name = f"agent-{int(time.time()) % 100000}"
-
     branch = f"agents/{name}"
     base = current_branch()
     wt_dir = agents_dir() / name
@@ -465,7 +461,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command")
 
     new_parser = sub.add_parser("new", help="Create a new agent worktree")
-    new_parser.add_argument("name", nargs="?", help="Name for the worktree")
+    new_parser.add_argument("name", help="Name for the worktree")
 
     sub.add_parser("list", help="List active agent worktrees")
 
