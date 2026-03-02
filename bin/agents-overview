@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Overview: capture and display output from all agent tmux panes in a loop.
+
+set -euo pipefail
+
+LINES_PER_AGENT=${AGENTS_OVERVIEW_LINES:-15}
+INTERVAL=${AGENTS_OVERVIEW_INTERVAL:-1}
+
+# Colors
+RESET=$'\033[0m'
+BOLD=$'\033[1m'
+DIM=$'\033[2m'
+CYAN=$'\033[36m'
+YELLOW=$'\033[33m'
+
+cleanup() {
+    tput cnorm 2>/dev/null  # restore cursor
+    exit 0
+}
+trap cleanup INT TERM
+
+tput civis 2>/dev/null  # hide cursor
+
+while true; do
+    # Collect agent panes: "[agent] name<tab>pane_id"
+    pane_data=$(tmux list-panes -a -F "#{window_name}	#{pane_id}	#{pane_title}" 2>/dev/null || true)
+
+    # Build arrays of agent names, pane IDs, and titles
+    names=()
+    pane_ids=()
+    titles=()
+    while IFS=$'\t' read -r wname pid ptitle; do
+        if [[ "$wname" == "[agent] "* ]]; then
+            names+=("${wname#\[agent\] }")
+            pane_ids+=("$pid")
+            titles+=("$ptitle")
+        fi
+    done <<< "$pane_data"
+
+    # Clear screen (move to top-left, clear)
+    printf '\033[H\033[2J'
+
+    if [[ ${#names[@]} -eq 0 ]]; then
+        printf "${DIM}No agent panes found. Waiting...${RESET}\n"
+        sleep "$INTERVAL"
+        continue
+    fi
+
+    # Get terminal width for separator
+    cols=$(tput cols 2>/dev/null || echo 80)
+
+    for i in "${!names[@]}"; do
+        name="${names[$i]}"
+        pid="${pane_ids[$i]}"
+        title="${titles[$i]}"
+
+        # Header
+        header="${BOLD}${CYAN}── ${name}${RESET}"
+        if [[ -n "$title" && "$title" != "$name" ]]; then
+            header+=" ${DIM}${title}${RESET}"
+        fi
+        printf '%s\n' "$header"
+
+        # Capture pane content (bottom N lines, with ANSI escapes)
+        tmux capture-pane -t "$pid" -p -e -S "-${LINES_PER_AGENT}" 2>/dev/null || printf "${DIM}(pane unavailable)${RESET}\n"
+
+        printf '\n'
+    done
+
+    sleep "$INTERVAL"
+done

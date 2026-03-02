@@ -35,6 +35,28 @@ def read_agent_status(worktree_path: Path) -> Optional[str]:
         return None
 
 
+def get_agent_pane_ids() -> dict[str, str]:
+    """Return agent name → tmux pane ID (e.g. '%3') for all '[agent] <name>' windows."""
+    result = subprocess.run(
+        ["tmux", "list-panes", "-a", "-F", "#{window_name}\t#{pane_id}"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return {}
+
+    panes: dict[str, str] = {}
+    for line in result.stdout.splitlines():
+        parts = line.split("\t", 1)
+        if len(parts) != 2:
+            continue
+        window_name, pane_id = parts
+        if not window_name.startswith("[agent] "):
+            continue
+        name = window_name.removeprefix("[agent] ")
+        panes[name] = pane_id
+    return panes
+
+
 def _get_tmux_pane_pids() -> dict[str, list[int]]:
     """Parse tmux pane PIDs for '[agent] <name>' windows."""
     result = subprocess.run(
