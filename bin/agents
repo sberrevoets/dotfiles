@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -126,6 +127,30 @@ def prune_stale() -> None:
             run(["git", "branch", "-D", branch])
 
 
+def copy_include_files(src_root: Path, dest_root: Path) -> None:
+    """Copy files listed in .agents-include from src_root to dest_root."""
+    include_file = src_root / ".agents-include"
+    if not include_file.exists():
+        return
+
+    for line in include_file.read_text().splitlines():
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+
+        src = src_root / entry
+        if not src.exists():
+            print(f"  Warning: include file not found: {entry}")
+            continue
+
+        dest = dest_root / entry
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if src.is_dir():
+            shutil.copytree(src, dest, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src, dest)
+
+
 def cmd_new(name: str, agent: Optional[str] = None) -> None:
     """Create a new agent worktree + tmux window.
 
@@ -146,6 +171,9 @@ def cmd_new(name: str, agent: Optional[str] = None) -> None:
     # Create worktree with new branch from HEAD
     wt_dir.parent.mkdir(parents=True, exist_ok=True)
     git("worktree", "add", "-b", branch, str(wt_dir), "HEAD")
+
+    # Copy over non-tracked files listed in .agents-include
+    copy_include_files(repo_root(), wt_dir)
 
     # Write base branch marker
     (wt_dir / ".agents-base").write_text(base + "\n")
