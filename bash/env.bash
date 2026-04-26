@@ -14,3 +14,5 @@ export EDITOR="$(which nvim)"
 export CDPATH=".:$HOME/Developer"
 
 export GIT_PILE_USE_PR_TEMPLATE="true"
+
+export GH_TELEMETRY=false
