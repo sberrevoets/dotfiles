@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create and Monitor PR"
+  short_description: "Create a PR and monitor Codex review"
+  default_prompt: "Use $create-and-monitor-pr to publish my worktree changes as a PR and monitor the Codex review."

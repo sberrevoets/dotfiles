@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create PR"
+  short_description: "Submit commits with the git-pile workflow"
+  default_prompt: "Use $create-pr to submit my selected commit as a GitHub pull request."
