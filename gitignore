@@ -43,8 +43,11 @@ Temporary Items
 *.build
 *.swiftpm
 
-# AI Agents
+# AI
 .claude
 .agents-base
 .agents-status
+.agents-include
+.flowdeck
 agents/skills/.system
+MASTER_PLAN.md
