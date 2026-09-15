@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-source_dir="$DOTFILES/agents"
+source_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 claude_dir="$HOME/.claude"
-codex_dir="$HOME/.codex"
+codex_dir="${CODEX_HOME:-$HOME/.codex}"
 
 die() {
-    echo "Usage: $0 {install|uninstall}"
+    echo "Usage: $0 {install|uninstall|generate}"
     exit 1
 }
 
@@ -38,45 +39,33 @@ unlink_file() {
     fi
 }
 
-# Generate Codex rules and Claude Bash permissions from allowed-commands
-generate_permissions() {
-    local commands_file="$source_dir/allowed-commands"
-    local settings_file="$source_dir/claude/settings.json"
-    local rules_file="$source_dir/codex/rules/default.rules"
+generate_permissions() (
+    mkdir -p "$source_dir/codex/rules"
 
-    # Generate Codex prefix_rule entries
     {
-        while IFS= read -r line || [[ -n "$line" ]]; do
-            if [[ -z "$line" ]]; then
-                echo
-            elif [[ "$line" == \#* ]]; then
-                echo "$line"
-            else
-                local pattern
-                pattern=$(echo "$line" | awk '{for(i=1;i<=NF;i++) printf "\"%s\"%s", $i, (i<NF?", ":""); }')
-                echo "prefix_rule(pattern=[$pattern], decision=\"allow\")"
-            fi
-        done <"$commands_file"
-    } >"$rules_file"
-    echo "Generated $rules_file"
+        echo '# Generated from allowed-commands. Run: bash agents/install.sh generate'
+        jq -Rrs '
+            [split("\n")[] | gsub("^\\s+|\\s+$"; "") |
+                select(length > 0 and (startswith("#") | not)) |
+                [scan("\\S+")] |
+                "prefix_rule(pattern=[" + (map(tojson) | join(", ")) +
+                    "], decision=\"allow\")"] |
+            join("\n\n")
+        ' "$source_dir/allowed-commands"
+    } >"$source_dir/codex/rules/shared.rules"
 
-    # Generate Claude Bash permissions and merge into settings.json
-    local bash_perms
-    bash_perms=$(while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ -z "$line" || "$line" == \#* ]] && continue
-        echo "Bash($line*)"
-    done <"$commands_file" | jq -R . | jq -s .)
+    generated_settings="$(jq --rawfile commands "$source_dir/allowed-commands" '
+        .permissions.allow = (
+            [$commands | split("\n")[] | gsub("^\\s+|\\s+$"; "") |
+                select(length > 0 and (startswith("#") | not)) |
+                "Bash(" + . + "*)"] +
+            [.permissions.allow[]? | select(startswith("Bash(") | not)]
+        )
+    ' "$source_dir/claude/settings.json")"
+    printf '%s\n' "$generated_settings" >"$source_dir/claude/settings.json"
 
-    local non_bash
-    non_bash=$(jq '[.permissions.allow[] | select(startswith("Bash(") | not)]' "$settings_file")
-
-    local all_perms
-    all_perms=$(jq -n --argjson bash "$bash_perms" --argjson other "$non_bash" '$bash + $other')
-
-    jq --argjson perms "$all_perms" '.permissions.allow = $perms' "$settings_file" >"$settings_file.tmp" &&
-        mv "$settings_file.tmp" "$settings_file"
-    echo "Updated permissions in $settings_file"
-}
+    echo 'Generated Codex and Claude permissions from allowed-commands.'
+)
 
 install() {
     mkdir -p "$claude_dir" "$codex_dir"
@@ -98,6 +87,10 @@ install() {
 
     # Codex-specific
     link_file "$source_dir/codex/config.toml" "$codex_dir/config.toml"
+    if [[ -d "$codex_dir/rules" && ! -L "$codex_dir/rules" ]]; then
+        echo "Move existing Codex rules into agents/codex/rules before installing the directory link." >&2
+        return 1
+    fi
     link_file "$source_dir/codex/rules" "$codex_dir/rules"
 }
 
@@ -125,6 +118,8 @@ if [[ $1 == "install" ]]; then
     install
 elif [[ $1 == "uninstall" ]]; then
     uninstall
+elif [[ $1 == "generate" ]]; then
+    generate_permissions
 else
     die
 fi
