@@ -1,0 +1,11 @@
+# Managed by tools
+/.system/
+/synced/
+
+# Third-party skills
+/flowdeck/
+/gh-stack/
+/public/
+/rex/
+/sentry-cli/
+/xcodebuildmcp-cli/
