@@ -58,6 +58,10 @@ source "$DOTFILES/zshrc"
 mkdir -p ~/.config/ghostty
 ln -s $DOTFILES/ghostty ~/.config/ghostty/config
 
+# Configure rex
+mkdir -p ~/.config/rex
+ln -s $DOTFILES/rex/init.lua ~/.config/rex/init.lua
+
 # Install macOS preferences
 if [ "$(uname)" = "Darwin" ]; then
     ./macOS/install.sh install

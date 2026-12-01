@@ -27,6 +27,7 @@ install() {
     $DOTFILES/macOS/trackpad.sh
     $DOTFILES/macOS/xcode.sh
     $DOTFILES/macOS/dock.sh
+    $DOTFILES/macOS/rex.sh
 }
 
 uninstall() {
