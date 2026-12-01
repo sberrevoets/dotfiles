@@ -1,149 +1,102 @@
 ---
 name: create-and-monitor-pr
-description: Create a ready-for-review GitHub pull request from the user's existing worktree, request a Codex review, and monitor the PR until review feedback arrives or Codex reports that everything looks good. Use when the user asks to create, submit, publish, or monitor a PR and wants local control over any review-driven changes before they are pushed.
+description: Submit a GitHub PR from the existing worktree under repository rules and monitor its review. Use when asked to create, submit, publish, or monitor a PR; preserve the user's control over review-driven pushes.
 ---
 
 # Create and Monitor a PR
 
-Publish the current worktree with Git and `gh`, then monitor its review.
+Submit the requested commits with Git and `gh`, then monitor review. Use the
+existing worktree; do not create or switch worktrees for submission.
 
-## Rules
+## Resolve repository rules and authorization
 
-- Assume the user is already working in the intended Git worktree. Do not
-  create or switch worktrees.
-- Require an associated ticket. Infer it only when explicit in the request,
-  branch, or commit title; otherwise ask for it before pushing.
-- Use the selected commit's title as the PR title.
-- Keep the local branch named after the worktree. Do not rename it for PR
-  submission.
-- Name the remote branch `<ticket>-<body-of-work>`, where `<body-of-work>` is a
-  concise lowercase kebab-case slug derived from the commit title. Remove a
-  leading ticket from the title before creating the slug so it is not
-  duplicated. For example, ticket `ABC-123` and commit title
-  `ABC-123 Add retry handling` produce remote branch
-  `ABC-123-add-retry-handling`.
-- Configure the unchanged local worktree branch to track that ticket-prefixed
-  remote branch.
-- Create a normal, ready-for-review PR. Never pass `--draft`.
-- Build the PR body from the repository's PR template and fill in its details.
-  Do not leave instructional text, empty fields, or unchecked required items.
-- Immediately after creating the PR, add a comment whose entire body is
-  `@codex review`.
-- During monitoring, never commit or push automatically. The user must be able
-  to review every review-driven local change before deciding whether to commit
-  or push it.
+Read applicable repository instructions and its git/PR workflow before any
+mutation. The repository owns ticket requirements, local and remote branch names,
+PR title format, base branch, template, draft status, labels, and required checks.
+Do not impose a competing naming scheme or draft policy from this skill.
+
+Preserve the user's existing authorization. A request to submit work authorizes
+the in-scope submission. During monitoring, prepare and verify review fixes locally
+unless the user has also authorized committing or pushing those fixes. If the user
+asks to review changes first, wait for that review. Do not request a second
+confirmation for a push already authorized within the same scope.
+
+Treat `do-not-review` as a hard stop for review and merge work. Check current
+labels before requesting review and before review-driven PR updates. If present,
+report the PR's status and stop review work; do not remove the label to proceed.
+For a validation-only PR, follow repository intent-label rules and do not start
+review monitoring while the label is present.
 
 ## Prepare the submission
 
-1. Inspect the repository and worktree:
-   - Confirm the current directory is inside a Git worktree.
-   - Inspect `git status --short --branch`, the current branch, remotes, recent
-     commits, and the diff for the commit to submit.
-   - Check whether the local branch already has an upstream or open PR. Do not
-     accidentally replace or duplicate an existing PR.
-2. Resolve the commit to submit. Default to `HEAD` only when the user's request
-   makes that intent clear.
-3. If tracked or untracked changes are still uncommitted, show a concise
-   summary and ask whether to commit them or submit the existing commit as-is.
-   Never silently include unrelated worktree changes.
-4. Resolve the ticket and base branch. Use the repository's default branch
-   unless the user or repository context specifies another base.
-5. Derive the required remote branch name from the ticket and commit title.
-   Keep the local branch's existing worktree-oriented name. Verify that the
-   remote target does not conflict with an unrelated branch or PR.
-6. Push the local branch to the differently named remote branch and set it as
-   the upstream only after the commit, ticket, remote branch name, and target
-   base are clear:
-
-   ```sh
-   git push --set-upstream origin HEAD:<ticket-and-commit-derived-branch>
-   ```
-
-7. Verify that the local branch name is unchanged and that it tracks
-   `origin/<ticket-and-commit-derived-branch>`.
+1. Inspect current branch, status, remotes, upstream, recent commits, the proposed
+   diff, and any existing PR. Reuse the intended PR; avoid duplicate submissions.
+2. Resolve the commits in scope. Default to `HEAD` only when the request supports
+   that choice. Include uncommitted changes only when they are in scope and
+   committing them is authorized; leave unrelated work untouched. Ask only when
+   the intended submission cannot be determined from context.
+3. Resolve any required ticket, compliant branch/ref names, PR title, base, and
+   draft status from repository rules and the user's request. Preserve an existing
+   valid branch and upstream. Do not rename branches solely to match the worktree
+   directory or a naming convention invented by this skill.
+4. If repository rules are silent, use the existing branch name, infer the title
+   from the selected work, and use the default base or the parent for a known
+   stack. Open as a draft unless the user requests a ready PR. Keep draft status
+   on an existing PR unless a change is authorized.
+5. Run the required relevant checks, commit if authorized, and push the selected
+   work to the resolved remote ref. Set an upstream when needed. Verify the
+   resulting remote branch and commit rather than assuming the push succeeded.
 
 ## Build the PR body
 
-1. Find template candidates in the locations GitHub supports, including:
-   - `.github/pull_request_template.md`
-   - `.github/PULL_REQUEST_TEMPLATE/`
-   - `docs/pull_request_template.md`
-   - `pull_request_template.md` at the repository root
-2. Prefer `.github/pull_request_template.md`. If multiple purposeful templates
-   exist and the correct choice is not evident, ask the user which one to use.
-3. Copy the chosen template to a temporary file outside the repository and
-   replace its prompts with concrete details from the ticket, commit message,
-   diff, and validation performed.
-4. Preserve the template's intended structure. Fill every applicable section
-   and checklist accurately. For a genuinely inapplicable required field,
-   explain why rather than leaving a placeholder. Do not claim tests passed
-   unless they were run.
-5. If the repository has no template, write a concise body containing the
-   ticket, summary, and test or QA evidence.
+Use the repository's selected template, normally `.github/pull_request_template.md`.
+Preserve its intended structure and fill sections with the actual problem,
+resulting behavior, ticket, and verification. For an inapplicable field, explain
+why. Do not claim checks passed unless they ran. If there is no template, use a
+short summary and validation section. For CLI submission, write the body to a
+temporary file and pass `--body-file` to preserve newlines and literal text.
 
 ## Create the PR and request review
 
-1. Create the PR using `gh pr create` with explicit `--title`, `--body-file`,
-   `--base`, and `--head` arguments. Point `--head` at the ticket-prefixed
-   remote branch, not the differently named local worktree branch. Do not use
-   `--draft`.
-2. Capture the PR URL or number from the command output and verify the created
-   PR with `gh pr view`.
-3. Immediately run:
+1. Create or update the intended PR with explicit title, base, head, and body.
+   Include `--draft` when the resolved policy calls for a draft. Do not duplicate
+   an existing PR or change its readiness as a side effect of an update.
+2. Verify the PR URL, head, base, draft state, and labels with `gh pr view`.
+   Apply repository-required intent labels before any review request.
+3. If review is authorized and no blocking label is present, request Codex review
+   with a comment whose entire body is `@codex review`. Check for an existing
+   review of the current head first so the request is not duplicated.
+4. Record existing review/comment IDs and the current head, then monitor for new
+   feedback. Do not run another skill's automatic fix-and-push loop unless that
+   mode is authorized for this task.
 
-   ```sh
-   gh pr comment <pr> --body '@codex review'
-   ```
+## Monitor review
 
-4. Record the review comments, reviews, and issue comments already present so
-   monitoring can distinguish new feedback.
+Poll approximately every 30 seconds while this task is running. Inspect reviews,
+comments, inline feedback, labels, and the current head. Inline comments may need
+`gh api repos/{owner}/{repo}/pulls/{number}/comments`; the conversation view alone
+may omit them. Compare stable IDs to avoid reporting feedback twice.
 
-## Monitor the review
-
-Poll approximately every 30 seconds. Continue until one of the stop conditions
-below occurs; do not declare success merely because checks are pending or no
-review has appeared yet.
-
-Use `gh pr view` to inspect reviews, review decisions, comments, and checks.
-Also query inline review comments because they may not appear in the normal PR
-conversation view, for example:
-
-```sh
-gh api repos/{owner}/{repo}/pulls/{number}/comments
-```
-
-When helpful, use the GitHub GraphQL API to inspect unresolved review threads.
-Compare stable comment or review IDs between polls and avoid reporting the same
-feedback repeatedly.
-
-Stop monitoring when:
-
-- New code review feedback appears. Summarize it with links and distinguish
-  actionable requests from informational comments. If changes are warranted,
-  make them only in the existing local worktree, run relevant validation, and
-  present the diff to the user. Do not commit or push those changes. Wait for
-  the user to review them and explicitly decide the next action.
-- Codex explicitly reports approval, no findings, or that everything looks
-  good. Report that outcome and the PR URL. Do not infer approval merely from a
-  successful check or the absence of comments.
-- Authentication, permissions, a closed PR, or another external condition
-  prevents continued monitoring. Report the exact blocker and retain all local
-  work.
-
-If Codex posts only a progress acknowledgment, continue monitoring. If other
-reviewers leave code review feedback before Codex finishes, stop and surface
-that feedback rather than waiting silently.
-
-## Update after user review
-
-Only after the user approves the local changes should you commit or push them.
-Follow the user's requested commit strategy and repository instructions. After
-a user-approved push, request another Codex review only when the previous
-feedback was addressed and a new review is needed, then resume monitoring with
-the same rules.
+- For new actionable feedback, evaluate it independently and make appropriate
+  local fixes within scope. Run relevant checks and present the result. Publish
+  only if the existing authorization covers the fixes; otherwise wait for the
+  user's decision. Reply "Fixed" and resolve threads only after the fix is on the
+  PR branch. Rejected findings remain open with a reason for human review.
+- When authorized fixes are pushed, request another review only when needed and
+  resume monitoring. Use the user's agreed commit strategy.
+- Report a clean review only when Codex finished reviewing the current head with
+  no findings and earlier actionable or disputed findings are resolved. A green
+  check, no new comments, or repeated rejected feedback is not proof of approval.
+- A progress acknowledgment or pending review is not completion. If the head
+  moves, check review coverage for the new head before reporting an outcome.
+- If `do-not-review` appears, stop review work. If access, a closed PR, a review
+  limit, or another external condition prevents progress, report the blocker and
+  preserve local work.
 
 ## Report
 
-Provide the PR URL, ticket, local worktree branch, tracked remote branch, base
-branch, PR title, validation performed, and the current Codex review outcome.
-Clearly state whether any local changes remain uncommitted or unpushed.
+Provide the PR link, submission and verification result, current review outcome,
+and any remaining local changes or disputed findings. Distinguish a clean review,
+a pending user decision, and an incomplete or blocked review. Do not promise
+background monitoring without a running or scheduled mechanism. PR submission or
+review completion does not authorize merge or auto-merge.
