@@ -47,8 +47,8 @@ work is current or complete. Preserve existing work and authorization; resolve
 conflicting or stale facts before acting on them.
 
 Use the workspace and tools already suitable for the task. This skill does not
-require the `agents` CLI, create or switch branches, launch workers, or start
-external jobs by itself. Follow the user's chosen tools and repository rules.
+create or switch branches, launch workers, or start external jobs by itself.
+Follow the user's chosen tools and repository rules.
 
 When delegation is authorized, pass the worker the goal, scope, completion
 condition, allowed actions, and required evidence. Save the returned session ID
